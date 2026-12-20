@@ -30,19 +30,26 @@ function bindImage(fileId,urlId,previewId){
   $(urlId).addEventListener('input',function(){var p=$(previewId);if(this.value&&this.value.indexOf('data:')!==0){p.src=driveImg(this.value);p.style.display='block';}});
 }
 bindImage('oImageFile','oImage','oPreview');bindImage('sLogoFile','sLogo','sLogoPreview');bindImage('sCoverFile','sCover','sCoverPreview');
-// Auth — redirect on mobile/in-app browsers (popups are often blocked there), popup on desktop
+// Auth — popup-first on ALL devices. signInWithRedirect is unreliable when
+// the app domain differs from the Firebase authDomain: modern browsers
+// partition third-party storage, so getRedirectResult() returns null and
+// the user lands back on the login screen in a loop (the reported bug).
 function googleProvider(){var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});return p;}
 auth.getRedirectResult().catch(function(e){show('loginError','تعذر تسجيل الدخول: '+e.message);});
 $('loginBtn').addEventListener('click',async function(){
-  show('loginError','');this.disabled=true;this.textContent='جاري التحويل لجوجل…';
-  var isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.innerWidth<820;
+  show('loginError','');this.disabled=true;this.textContent='جاري فتح تسجيل الدخول بجوجل…';
   try{
-    if(isMobile){await auth.signInWithRedirect(googleProvider());return;}
     await auth.signInWithPopup(googleProvider());
   }catch(e){
-    if(e.code==='auth/popup-blocked'||e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request'){
-      try{await auth.signInWithRedirect(googleProvider());return;}catch(e2){show('loginError','تعذر تسجيل الدخول: '+e2.message);}
-    } else show('loginError','تعذر تسجيل الدخول: '+e.message);
+    if(e.code==='auth/popup-blocked'){
+      show('loginError','المتصفح منع نافذة تسجيل الدخول. اسمح بالنوافذ المنبثقة لهذا الموقع، أو افتح الرابط في كروم/سفاري مباشرة (مش من داخل واتساب/فيسبوك) وحاول تاني.');
+    }else if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request'){
+      show('loginError','تم إغلاق نافذة تسجيل الدخول قبل إتمامها. اضغط الزر وحاول تاني واختر حساب المدير.');
+    }else if(e.code==='auth/unauthorized-domain'){
+      show('loginError','هذا الدومين غير مصرح به في إعدادات Firebase Authentication.');
+    }else{
+      show('loginError','تعذر تسجيل الدخول: '+e.message);
+    }
   }
   this.disabled=false;this.textContent='تسجيل الدخول بجوجل';
 });
@@ -58,7 +65,6 @@ auth.onAuthStateChanged(async function(user){
   $('userBox').textContent=user.email;
   startListeners();resetOfferForm();renderPrintQR();
 });
-// Tabs
 document.querySelectorAll('#tabs button').forEach(function(b){b.addEventListener('click',function(){
   document.querySelectorAll('#tabs button').forEach(function(x){x.classList.remove('active');});b.classList.add('active');
   document.querySelectorAll('.tabpane').forEach(function(p){p.style.display='none';});
@@ -80,15 +86,21 @@ function startListeners(){
     settings=d.exists?d.data():{};fillSettings();renderPrintQR();
   }));
 }
+function animateNum(el,target,suffix){
+  var start=performance.now(),dur=750;
+  function tick(now){var p=Math.min(1,(now-start)/dur);var eased=1-Math.pow(1-p,3);
+    el.textContent=Math.round(target*eased)+(suffix||'');
+    if(p<1)requestAnimationFrame(tick);}
+  requestAnimationFrame(tick);
+}
 function renderStats(){
   var now=new Date();
-  $('stOffers').textContent=offers.filter(function(o){return o.active&&(!o.endAt||o.endAt.toDate()>now);}).length;
-  $('stClaimed').textContent=claims.length;
+  animateNum($('stOffers'),offers.filter(function(o){return o.active&&(!o.endAt||o.endAt.toDate()>now);}).length);
+  animateNum($('stClaimed'),claims.length);
   var red=claims.filter(function(c){return c.status==='redeemed';}).length;
-  $('stRedeemed').textContent=red;
-  $('stConv').textContent=(claims.length?Math.round(red/claims.length*100):0)+'%';
+  animateNum($('stRedeemed'),red);
+  animateNum($('stConv'),claims.length?Math.round(red/claims.length*100):0,'%');
 }
-// Offers
 function resetOfferForm(){
   editingId=null;$('offerForm').reset();$('offerFormTitle').textContent='إضافة عرض جديد';$('oPreview').style.display='none';
   var now=new Date(),end=new Date(Date.now()+30*864e5);
@@ -166,7 +178,6 @@ $('seedBtn').addEventListener('click',async function(){
   }catch(e){show('offerError','تعذر إنشاء البيانات التجريبية: '+e.message);}
   this.disabled=false;
 });
-// Redeem
 function cleanCode(v){var s=String(v||'').trim().toUpperCase();var m=s.match(/STP-[A-Z0-9]{6}/);return m?m[0]:s;}
 $('redeemForm').addEventListener('submit',function(e){e.preventDefault();verifyCode($('redeemCode').value);});
 async function verifyCode(raw){
@@ -208,7 +219,6 @@ async function confirmRedeem(){
     show('redeemOk','🎉 تم استبدال الكوبون '+code+' بنجاح.');show('redeemError','');
   }catch(e){show('redeemError','❌ '+e.message);if(btn)btn.disabled=false;}
 }
-// Camera scan (BarcodeDetector, fallback jsQR; manual entry always works)
 $('scanBtn').addEventListener('click',async function(){
   show('redeemError','');
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return show('redeemError','الكاميرا غير متاحة في هذا المتصفح — اكتب الكود يدوياً.');
@@ -229,7 +239,6 @@ $('scanBtn').addEventListener('click',async function(){
 });
 function stopScan(){if(scanTimer)clearInterval(scanTimer);scanTimer=null;if(scanStream)scanStream.getTracks().forEach(function(t){t.stop();});scanStream=null;$('scanWrap').style.display='none';}
 $('scanStop').addEventListener('click',stopScan);
-// Claims
 function renderClaims(){
   var q=($('claimSearch').value||'').trim().toLowerCase(),f=$('claimFilter').value;
   var list=claims.filter(function(c){return(!f||c.status===f)&&(!q||(c.code+' '+c.name+' '+c.mobile+' '+c.offerTitle).toLowerCase().indexOf(q)>-1);});
@@ -260,7 +269,6 @@ $('csvBtn').addEventListener('click',function(){
   var csv='\ufeff'+rows.map(function(r){return r.map(function(x){return '"'+String(x==null?'':x).replace(/"/g,'""')+'"';}).join(',');}).join('\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='stoper-claims.csv';a.click();
 });
-// Settings
 function fillSettings(){
   if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#settingsForm'))return;
   $('sName').value=settings.name||'';$('sTagline').value=settings.tagline||'';$('sWhatsapp').value=settings.whatsapp||'';
@@ -277,7 +285,6 @@ $('settingsForm').addEventListener('submit',async function(e){
   try{await db.collection('settings').doc('shop').set(data,{merge:true});show('settingsOk','✅ تم حفظ الإعدادات وظهرت في صفحة العملاء مباشرة.');}
   catch(ex){show('settingsError','تعذر الحفظ: '+ex.message);}
 });
-// Printable QR
 function renderQrOptions(){
   var sel=$('qrOffer'),cur=sel.value;
   sel.innerHTML='<option value="">صفحة العروض كلها</option>'+offers.map(function(o){return '<option value="'+o.id+'">'+esc(o.title)+'</option>';}).join('');
