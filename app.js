@@ -1,5 +1,5 @@
 initFirebase();
-var offers = [], selectedOffer = null, shopSettings = {};
+var offers = [], selectedOffer = null, shopSettings = {}, offersLoaded = false;
 var DEFAULTS = {
   name: 'محل تجريبي — عدّله من لوحة التحكم',
   tagline: 'عروض وكوبونات خصم حصرية 🎉 احجز كوبونك وخد كود + QR توريه في المحل',
@@ -23,6 +23,14 @@ function offerState(o){
   return {key:'active',label:'✅ متاح الآن'};
 }
 function remaining(o){ return o.totalLimit>0 ? Math.max(0,o.totalLimit-(o.claimedCount||0)) : null; }
+function daysLeft(o){
+  if(!o.endAt||!o.endAt.toDate) return '';
+  var ms=o.endAt.toDate()-new Date(); if(ms<=0) return '';
+  var d=Math.floor(ms/864e5), h=Math.floor(ms/36e5);
+  if(d>=2) return 'باقي '+d+' يوم';
+  if(d===1) return 'باقي يوم واحد';
+  return 'باقي '+Math.max(1,h)+' ساعة';
+}
 function applySettings(s){
   shopSettings = Object.assign({}, DEFAULTS, s||{});
   $('shopName').textContent = shopSettings.name;
@@ -34,14 +42,22 @@ function applySettings(s){
   var wa = normMobile(shopSettings.whatsapp);
   if (wa){ var b=$('waBtn'); b.style.display='inline-flex'; b.href='https://wa.me/'+(wa.indexOf('0')===0?'20'+wa.slice(1):wa)+'?text='+encodeURIComponent('أهلاً، عندي استفسار عن عروض '+shopSettings.name); }
 }
+function loadError(msg){
+  $('offersGrid').innerHTML='';
+  $('offersCount').textContent='';
+  var st=$('offersState'); st.style.display='block';
+  st.innerHTML='⚠️ '+msg+'<br><br><button class="btn" onclick="location.reload()">🔄 إعادة المحاولة</button>';
+}
+setTimeout(function(){ if(!offersLoaded) loadError('التحميل أخد وقت طويل. تأكد من اتصال الإنترنت وحاول تاني.'); }, 15000);
 db.collection('settings').doc('shop').onSnapshot(function(d){ applySettings(d.exists?d.data():{}); },function(){applySettings({});});
 db.collection('offers').where('active','==',true).onSnapshot(function(snap){
+  offersLoaded=true;
   offers=[]; snap.forEach(function(d){ var o=d.data(); o.id=d.id; offers.push(o); });
   offers.sort(function(a,b){ var sa=offerState(a).key==='active'?0:1, sb=offerState(b).key==='active'?0:1; return sa-sb || ((a.endAt?a.endAt.toMillis():0)-(b.endAt?b.endAt.toMillis():0)); });
   renderOffers();
   var q=new URLSearchParams(location.search).get('offer');
   if (q && !window._deepOpened){ var o=offers.find(function(x){return x.id===q;}); if(o){window._deepOpened=true; openClaim(o.id);} }
-},function(err){ $('offersState').textContent='⚠️ تعذر تحميل العروض. حاول تحديث الصفحة.'; console.error(err); });
+},function(err){ console.error(err); loadError('تعذر تحميل العروض حالياً.'); });
 function renderOffers(){
   var q=($('search').value||'').trim();
   var list=offers.filter(function(o){return !q || (o.title+' '+(o.category||'')+' '+(o.description||'')).indexOf(q)>-1;});
@@ -49,7 +65,7 @@ function renderOffers(){
   $('offersState').style.display = list.length?'none':'block';
   if(!list.length) $('offersState').innerHTML = offers.length?'لا توجد نتائج مطابقة لبحثك 🔎':'لا توجد عروض منشورة حالياً. تابعنا قريباً 🎟️<br><span style="font-size:14px">لصاحب المحل: سجّل دخولك من «الإدارة» وأنشئ البيانات التجريبية أو أول عرض.</span>';
   $('offersGrid').innerHTML=list.map(function(o){
-    var st=offerState(o), rem=remaining(o), pct=o.totalLimit>0?Math.min(100,Math.round((o.claimedCount||0)/o.totalLimit*100)):0;
+    var st=offerState(o), rem=remaining(o), pct=o.totalLimit>0?Math.min(100,Math.round((o.claimedCount||0)/o.totalLimit*100)):0, dl=daysLeft(o);
     var btn = st.key==='active' ? '<button class="btn" onclick="openClaim(\''+o.id+'\')">🎟️ احجز الكوبون</button>' : '<button class="btn secondary" disabled>'+st.label+'</button>';
     return '<article class="card" id="offer-'+o.id+'">'
       +'<div class="card-img">'+(o.image?'<img loading="lazy" src="'+esc(driveImg(o.image))+'" alt="'+esc(o.title)+'">':'')
@@ -57,7 +73,8 @@ function renderOffers(){
       +'<div class="card-body"><h3>'+esc(o.title)+'</h3>'
       +(o.description?'<p class="muted" style="margin:0">'+esc(o.description)+'</p>':'')
       +'<div class="meta"><span class="chip '+(st.key==='active'?'ok':st.key==='soon'?'warn':'bad')+'">'+st.label+'</span>'
-      +'<span class="chip">⏳ حتى '+fmtDate(o.endAt)+'</span>'
+      +(dl&&st.key==='active'?'<span class="chip warn">⏳ '+dl+'</span>':'')
+      +'<span class="chip">حتى '+fmtDate(o.endAt)+'</span>'
       +(rem!==null?'<span class="chip '+(rem<=5?'warn':'')+'">🎫 المتبقي '+rem+' من '+o.totalLimit+'</span>':'<span class="chip">🎫 كمية مفتوحة</span>')
       +'<span class="chip">👤 حد أقصى '+o.perCustomerLimit+' لكل عميل</span></div>'
       +(o.totalLimit>0?'<div class="progress"><i style="width:'+pct+'%"></i></div>':'')
@@ -142,7 +159,7 @@ function renderMine(){
     var exp=c.expiresAt&&Date.now()>c.expiresAt;
     return '<div class="coupon"><b>'+esc(c.offerTitle)+'</b><div class="muted">'+esc(c.discountLabel)+'</div>'
       +'<div class="qr" id="myqr-'+i+'"></div><div class="code" style="font-size:24px">'+esc(c.code)+'</div>'
-      +'<div class="muted">'+(exp?'⏰ منتهي':'صالح حتى '+fmtDate(c.expiresAt))+'</div></div>';
+      +'<div class="muted" style="margin-top:10px">'+(exp?'⏰ منتهي':'صالح حتى '+fmtDate(c.expiresAt))+'</div></div>';
   }).join('');
   mine.forEach(function(c,i){makeQR($('myqr-'+i),c.code,150);});
 }
