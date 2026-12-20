@@ -1,0 +1,79 @@
+// Published in Firebase console for project stoper-coupons.
+// Admin: kareememad12007925@gmail.com (verified email only)
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'kareememad12007925@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function offerData(offerId) {
+      return get(/databases/$(database)/documents/offers/$(offerId)).data;
+    }
+    function offerAfter(offerId) {
+      return getAfter(/databases/$(database)/documents/offers/$(offerId)).data;
+    }
+    function validSlot(slot, slotKey, limit) {
+      return slot is int && slot >= 1 && slot <= limit && slot <= 5
+        && ((slot == 1 && slotKey == '1') || (slot == 2 && slotKey == '2')
+        || (slot == 3 && slotKey == '3') || (slot == 4 && slotKey == '4')
+        || (slot == 5 && slotKey == '5'));
+    }
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /offers/{offerId} {
+      allow get, list: if resource.data.active == true || isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        resource.data.active == true
+        && request.time >= resource.data.startAt
+        && request.time <= resource.data.endAt
+        && (resource.data.totalLimit == 0 || resource.data.claimedCount < resource.data.totalLimit)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedCount'])
+        && request.resource.data.claimedCount == resource.data.claimedCount + 1
+      );
+    }
+    match /claims/{code} {
+      allow get, list, update, delete: if isAdmin();
+      allow create: if
+        request.resource.data.keys().hasOnly(['code','offerId','offerTitle','discountLabel','name','mobile','slot','slotKey','status','createdAt','redeemedAt','expiresAt'])
+        && request.resource.data.code == code
+        && code.matches('^STP-[A-Z0-9]{6}$')
+        && request.resource.data.offerId is string
+        && request.resource.data.offerTitle is string && request.resource.data.offerTitle.size() <= 140
+        && request.resource.data.discountLabel is string && request.resource.data.discountLabel.size() <= 80
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
+        && request.resource.data.mobile is string && request.resource.data.mobile.matches('^[0-9]{10,15}$')
+        && request.resource.data.status == 'claimed'
+        && request.resource.data.redeemedAt == null
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/offers/$(request.resource.data.offerId))
+        && offerData(request.resource.data.offerId).active == true
+        && request.time >= offerData(request.resource.data.offerId).startAt
+        && request.time <= offerData(request.resource.data.offerId).endAt
+        && request.resource.data.expiresAt == offerData(request.resource.data.offerId).endAt
+        && (offerData(request.resource.data.offerId).totalLimit == 0 || offerData(request.resource.data.offerId).claimedCount < offerData(request.resource.data.offerId).totalLimit)
+        && validSlot(request.resource.data.slot, request.resource.data.slotKey, offerData(request.resource.data.offerId).perCustomerLimit)
+        && offerAfter(request.resource.data.offerId).claimedCount == offerData(request.resource.data.offerId).claimedCount + 1
+        && getAfter(/databases/$(database)/documents/claimKeys/$(request.resource.data.offerId + '_' + request.resource.data.mobile + '_' + request.resource.data.slotKey)).data.code == code;
+    }
+    match /claimKeys/{keyId} {
+      allow get, list, update, delete: if isAdmin();
+      allow create: if
+        request.resource.data.keys().hasOnly(['code','offerId','mobile','slot','slotKey','createdAt'])
+        && keyId == request.resource.data.offerId + '_' + request.resource.data.mobile + '_' + request.resource.data.slotKey
+        && request.resource.data.code is string && request.resource.data.code.matches('^STP-[A-Z0-9]{6}$')
+        && request.resource.data.mobile is string && request.resource.data.mobile.matches('^[0-9]{10,15}$')
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/offers/$(request.resource.data.offerId))
+        && validSlot(request.resource.data.slot, request.resource.data.slotKey, offerData(request.resource.data.offerId).perCustomerLimit)
+        && getAfter(/databases/$(database)/documents/claims/$(request.resource.data.code)).data.mobile == request.resource.data.mobile;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
