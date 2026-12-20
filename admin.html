@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STOPER | لوحة تحكم الكوبونات والعروض</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23ff2e7e'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3ES%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html"><span class="brand-mark">🎟️</span><span>STOPER<small style="display:block;font-size:11px;opacity:.8;letter-spacing:2px">ADMIN</small></span></a>
+  <nav class="nav"><a href="index.html" target="_blank">صفحة العروض ↗</a><span id="userBox" style="align-self:center;font-weight:700"></span><button id="logoutBtn" type="button" style="display:none">تسجيل الخروج</button></nav>
+</div></header>
+
+<main class="wrap">
+  <section id="loginView" class="panel" style="max-width:520px;margin:50px auto;text-align:center">
+    <div style="font-size:54px">🔐</div>
+    <h1 style="margin:8px 0">لوحة تحكم المحل</h1>
+    <p class="muted">سجّل دخولك بحساب جوجل الخاص بصاحب المحل لإدارة العروض واستبدال الكوبونات.</p>
+    <div class="error" id="loginError"></div>
+    <button class="btn" id="loginBtn" type="button" style="width:100%">تسجيل الدخول بجوجل</button>
+    <p class="hint">الدخول مقصور على بريد المدير المسجل في إعدادات النظام.</p>
+  </section>
+
+  <section id="dashView" style="display:none">
+    <h1 class="section-title">أهلاً بيك 👋</h1>
+    <p class="muted" style="margin-top:0">إدارة العروض والكوبونات والحجوزات — أي تعديل بيظهر مباشرة في صفحة العملاء.</p>
+    <div class="stats">
+      <div class="stat"><b id="stOffers">0</b><span>عروض نشطة</span></div>
+      <div class="stat"><b id="stClaimed">0</b><span>كوبونات محجوزة</span></div>
+      <div class="stat"><b id="stRedeemed">0</b><span>كوبونات مستبدلة</span></div>
+      <div class="stat"><b id="stConv">0%</b><span>نسبة الاستبدال</span></div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button data-tab="redeem" class="active" type="button">📷 استبدال كوبون</button>
+      <button data-tab="offers" type="button">🎟️ العروض</button>
+      <button data-tab="claims" type="button">🧾 الحجوزات</button>
+      <button data-tab="settings" type="button">⚙️ إعدادات المحل</button>
+      <button data-tab="qr" type="button">🖨️ QR للطباعة</button>
+    </div>
+
+    <section class="tabpane" id="pane-redeem"><div class="panel">
+      <h2 style="margin-top:0">استبدال كوبون في المحل</h2>
+      <p class="muted">اكتب الكود اللي مع العميل أو امسح الـQR بالكاميرا. كل كوبون بيستخدم مرة واحدة بس.</p>
+      <div class="error" id="redeemError"></div><div class="success" id="redeemOk"></div>
+      <form id="redeemForm" style="display:flex;gap:10px;flex-wrap:wrap">
+        <input class="search" id="redeemCode" placeholder="STP-XXXXXX" dir="ltr" style="text-align:center;font-weight:900;letter-spacing:2px;text-transform:uppercase" autocomplete="off">
+        <button class="btn" type="submit">🔎 تحقق من الكود</button>
+        <button class="btn secondary" id="scanBtn" type="button">📷 مسح بالكاميرا</button>
+      </form>
+      <div id="scanWrap" style="display:none;margin-top:16px"><video class="scan" id="scanVideo" playsinline muted></video>
+      <button class="btn danger small" id="scanStop" type="button" style="margin-top:10px">إيقاف الكاميرا</button></div>
+      <div id="redeemResult" style="margin-top:18px"></div>
+    </div></section>
+
+    <section class="tabpane" id="pane-offers" style="display:none">
+      <div class="panel">
+        <h2 style="margin-top:0" id="offerFormTitle">إضافة عرض جديد</h2>
+        <div class="error" id="offerError"></div><div class="success" id="offerOk"></div>
+        <form id="offerForm">
+          <div class="form-grid">
+            <div class="field"><label>عنوان العرض *</label><input id="oTitle" required maxlength="140" placeholder="مثال: خصم على كل الملابس الشتوية"></div>
+            <div class="field"><label>التصنيف</label><input id="oCategory" maxlength="40" placeholder="ملابس / أكل / خدمات…"></div>
+            <div class="field"><label>نوع الخصم</label><select id="oType"><option value="percent">نسبة %</option><option value="fixed">مبلغ ثابت ج.م</option><option value="text">نص حر (اشتري 1 وخد 1…)</option></select></div>
+            <div class="field"><label>قيمة الخصم</label><input id="oValue" type="number" min="0" step="any" value="20"></div>
+            <div class="field"><label>نص الخصم الحر</label><input id="oText" maxlength="80" placeholder="اشتري قطعة وخد التانية مجاناً"></div>
+            <div class="field"><label>يبدأ من</label><input id="oStart" type="datetime-local" required></div>
+            <div class="field"><label>ينتهي في</label><input id="oEnd" type="datetime-local" required></div>
+            <div class="field"><label>الحد الكلي للكوبونات (0 = مفتوح)</label><input id="oTotal" type="number" min="0" value="100"></div>
+            <div class="field"><label>الحد لكل عميل (1-5)</label><input id="oPer" type="number" min="1" max="5" value="1"></div>
+            <div class="field"><label>حالة العرض</label><select id="oActive"><option value="true">✅ منشور ونشط</option><option value="false">⏸️ موقوف (مخفي)</option></select></div>
+          </div>
+          <div class="field"><label>وصف العرض</label><textarea id="oDesc" rows="2" maxlength="500"></textarea></div>
+          <div class="field"><label>الشروط والأحكام</label><textarea id="oTerms" rows="2" maxlength="500" placeholder="مثال: لا يسري مع عروض أخرى، كوبون واحد لكل فاتورة…"></textarea></div>
+          <div class="form-grid">
+            <div class="field"><label>صورة العرض — رفع من الجهاز (بتتضغط تلقائياً)</label><input id="oImageFile" type="file" accept="image/*"><div class="hint">أو الصق رابط صورة / رابط Google Drive تحت.</div></div>
+            <div class="field"><label>رابط صورة أو Drive</label><input id="oImage" dir="ltr" placeholder="https://…"></div>
+          </div>
+          <img class="preview-img" id="oPreview" alt="معاينة صورة العرض" style="display:none;margin-bottom:14px">
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn" type="submit" id="offerSave">💾 حفظ العرض</button>
+            <button class="btn secondary" type="button" id="offerReset">عرض جديد / إلغاء التعديل</button>
+            <button class="btn secondary" type="button" id="seedBtn">🌱 إنشاء بيانات تجريبية</button>
+          </div>
+        </form>
+      </div>
+      <div class="panel"><h2 style="margin-top:0">كل العروض</h2><div class="table-wrap"><table>
+        <thead><tr><th>العرض</th><th>الخصم</th><th>الحالة</th><th>محجوز</th><th>الانتهاء</th><th>إجراءات</th></tr></thead>
+        <tbody id="offersBody"></tbody></table></div></div>
+    </section>
+
+    <section class="tabpane" id="pane-claims" style="display:none"><div class="panel">
+      <h2 style="margin-top:0">حجوزات الكوبونات</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+        <input class="search" id="claimSearch" placeholder="🔎 ابحث برقم الموبايل أو الكود أو الاسم…">
+        <select id="claimFilter" class="search" style="flex:0 0 190px"><option value="">كل الحالات</option><option value="claimed">محجوز</option><option value="redeemed">مستبدل</option></select>
+        <button class="btn secondary" id="csvBtn" type="button">⬇️ تصدير CSV</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>الكود</th><th>العميل</th><th>العرض</th><th>الحجز</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="claimsBody"></tbody></table></div>
+      <p class="hint" id="claimsCount"></p>
+    </div></section>
+
+    <section class="tabpane" id="pane-settings" style="display:none"><div class="panel">
+      <h2 style="margin-top:0">إعدادات المحل</h2>
+      <div class="error" id="settingsError"></div><div class="success" id="settingsOk"></div>
+      <form id="settingsForm">
+        <div class="form-grid">
+          <div class="field"><label>اسم المحل *</label><input id="sName" required maxlength="80"></div>
+          <div class="field"><label>رقم واتساب</label><input id="sWhatsapp" dir="ltr" placeholder="01xxxxxxxxx"></div>
+          <div class="field"><label>العنوان</label><input id="sAddress" maxlength="160"></div>
+        </div>
+        <div class="field"><label>جملة تسويقية</label><input id="sTagline" maxlength="200"></div>
+        <div class="form-grid">
+          <div class="field"><label>الشعار — رفع</label><input id="sLogoFile" type="file" accept="image/*"></div>
+          <div class="field"><label>رابط الشعار / Drive</label><input id="sLogo" dir="ltr"></div>
+          <div class="field"><label>صورة الغلاف — رفع</label><input id="sCoverFile" type="file" accept="image/*"></div>
+          <div class="field"><label>رابط الغلاف / Drive</label><input id="sCover" dir="ltr"></div>
+        </div>
+        <div class="form-grid"><img class="preview-img" id="sLogoPreview" alt="معاينة الشعار"><img class="preview-img" id="sCoverPreview" alt="معاينة الغلاف"></div>
+        <button class="btn" type="submit" style="margin-top:16px">💾 حفظ الإعدادات</button>
+      </form>
+    </div></section>
+
+    <section class="tabpane" id="pane-qr" style="display:none">
+      <div class="panel no-print"><h2 style="margin-top:0">QR صفحة العروض</h2>
+      <p class="muted">اطبع الكارت ده وحطه في المحل أو على السوشيال — العميل يمسحه ويحجز كوبونه.</p>
+      <div class="field"><label>اختر عرضاً لعمل QR خاص به (اختياري)</label><select id="qrOffer"><option value="">صفحة العروض كلها</option></select></div>
+      <button class="btn" id="printBtn" type="button">🖨️ طباعة الكارت</button></div>
+      <div class="print-card" id="printCard">
+        <div style="font-weight:900;font-size:26px" id="printShop">STOPER</div>
+        <p id="printText">امسح الكود وشوف عروضنا واحجز كوبون الخصم 🎟️</p>
+        <div class="qr" id="printQR"></div>
+        <div dir="ltr" style="font-size:13px;word-break:break-all" id="printUrl"></div>
+        <p class="muted">STOPER Coupons</p>
+      </div>
+    </section>
+  </section>
+</main>
+<footer><div style="font-weight:900;color:#fff">STOPER 🎟️</div><p><a href="index.html">صفحة العروض</a> · <a href="privacy.html">سياسة الخصوصية</a></p></footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="firebase-config.js"></script>
+<script src="admin.js"></script>
+</body></html>
