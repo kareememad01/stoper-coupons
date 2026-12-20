@@ -2,7 +2,14 @@ initFirebase();
 function $(id){return document.getElementById(id);}
 var offers=[], claims=[], settings={}, editingId=null, pendingClaim=null, unsubs=[], scanStream=null, scanTimer=null;
 var PUBLIC_URL = location.origin + location.pathname.replace(/admin\.html$/,'') + 'index.html';
-function show(id,msg,ok){var e=$(id);e.textContent=msg||'';e.style.display=msg?'block':'none';}
+function show(id,msg){var e=$(id);e.textContent=msg||'';e.style.display=msg?'block':'none';}
+function arm(btn){
+  if(!btn) return true;
+  if(btn.dataset.armed){btn.dataset.armed='';return true;}
+  btn.dataset.armed='1';var old=btn.textContent;btn.textContent='⚠️ اضغط مرة أخرى للتأكيد';
+  setTimeout(function(){btn.dataset.armed='';btn.textContent=old;},3500);
+  return false;
+}
 function toLocalInput(d){var p=function(n){return String(n).padStart(2,'0');};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
 function tsToInput(ts){return ts&&ts.toDate?toLocalInput(ts.toDate()):'';}
 function compressImage(file,cb){
@@ -23,12 +30,21 @@ function bindImage(fileId,urlId,previewId){
   $(urlId).addEventListener('input',function(){var p=$(previewId);if(this.value&&this.value.indexOf('data:')!==0){p.src=driveImg(this.value);p.style.display='block';}});
 }
 bindImage('oImageFile','oImage','oPreview');bindImage('sLogoFile','sLogo','sLogoPreview');bindImage('sCoverFile','sCover','sCoverPreview');
-// Auth
+// Auth — redirect on mobile/in-app browsers (popups are often blocked there), popup on desktop
+function googleProvider(){var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});return p;}
+auth.getRedirectResult().catch(function(e){show('loginError','تعذر تسجيل الدخول: '+e.message);});
 $('loginBtn').addEventListener('click',async function(){
-  show('loginError','');this.disabled=true;
-  try{var provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await auth.signInWithPopup(provider);}
-  catch(e){show('loginError','تعذر تسجيل الدخول: '+e.message);}
-  this.disabled=false;
+  show('loginError','');this.disabled=true;this.textContent='جاري التحويل لجوجل…';
+  var isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.innerWidth<820;
+  try{
+    if(isMobile){await auth.signInWithRedirect(googleProvider());return;}
+    await auth.signInWithPopup(googleProvider());
+  }catch(e){
+    if(e.code==='auth/popup-blocked'||e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request'){
+      try{await auth.signInWithRedirect(googleProvider());return;}catch(e2){show('loginError','تعذر تسجيل الدخول: '+e2.message);}
+    } else show('loginError','تعذر تسجيل الدخول: '+e.message);
+  }
+  this.disabled=false;this.textContent='تسجيل الدخول بجوجل';
 });
 $('logoutBtn').addEventListener('click',function(){auth.signOut();});
 auth.onAuthStateChanged(async function(user){
@@ -112,7 +128,7 @@ function renderOffers(){
     +'<td><div class="row-actions"><button class="btn secondary small" onclick="editOffer(\''+o.id+'\')">✏️ تعديل</button>'
     +'<button class="btn secondary small" onclick="toggleOffer(\''+o.id+'\')">'+(o.active?'⏸️ إيقاف':'▶️ نشر')+'</button>'
     +'<a class="btn secondary small" target="_blank" href="'+PUBLIC_URL+'?offer='+o.id+'">👁️ معاينة</a>'
-    +'<button class="btn danger small" onclick="deleteOffer(\''+o.id+'\')">🗑️ حذف</button></div></td></tr>';
+    +'<button class="btn danger small" onclick="deleteOffer(\''+o.id+'\',this)">🗑️ حذف</button></div></td></tr>';
   }).join(''):'<tr><td colspan="6" class="muted">لا توجد عروض بعد — أضف أول عرض أو أنشئ البيانات التجريبية.</td></tr>';
 }
 window.editOffer=function(id){var o=offers.find(function(x){return x.id===id;});if(!o)return;editingId=id;
@@ -125,9 +141,9 @@ window.editOffer=function(id){var o=offers.find(function(x){return x.id===id;});
   window.scrollTo({top:0,behavior:'smooth'});
 };
 window.toggleOffer=async function(id){var o=offers.find(function(x){return x.id===id;});await db.collection('offers').doc(id).update({active:!o.active,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});};
-window.deleteOffer=async function(id){var o=offers.find(function(x){return x.id===id;});if(!confirm('حذف عرض «'+o.title+'» نهائياً؟'))return;await db.collection('offers').doc(id).delete();if(editingId===id)resetOfferForm();};
+window.deleteOffer=async function(id,btn){if(!arm(btn))return;await db.collection('offers').doc(id).delete();if(editingId===id)resetOfferForm();};
 $('seedBtn').addEventListener('click',async function(){
-  if(!confirm('إنشاء اسم محل وعروض تجريبية قابلة للتعديل؟'))return;
+  if(!arm(this))return;
   this.disabled=true;
   try{
     var now=Date.now(),day=864e5;
@@ -188,7 +204,6 @@ async function confirmRedeem(){
       if(c.expiresAt&&c.expiresAt.toDate()<new Date())throw new Error('الكوبون منتهي الصلاحية');
       tx.update(ref,{status:'redeemed',redeemedAt:firebase.firestore.FieldValue.serverTimestamp()});
     });
-    show('redeemOk','🎉 تم استبدال الكوبون '+code+' بنجاح.');
     await verifyCode(code);
     show('redeemOk','🎉 تم استبدال الكوبون '+code+' بنجاح.');show('redeemError','');
   }catch(e){show('redeemError','❌ '+e.message);if(btn)btn.disabled=false;}
@@ -224,13 +239,13 @@ function renderClaims(){
     +'<td>'+esc(c.offerTitle)+'<br><span class="muted">'+esc(c.discountLabel)+'</span></td><td>'+fmtDate(c.createdAt)+'</td>'
     +'<td>'+(c.status==='redeemed'?'<span class="chip ok">✅ مستبدل<br>'+fmtDate(c.redeemedAt)+'</span>':'<span class="chip warn">🎫 محجوز</span>')+'</td>'
     +'<td><div class="row-actions"><button class="btn secondary small" onclick="gotoRedeem(\''+c.code+'\')">استبدال</button>'
-    +'<button class="btn danger small" onclick="deleteClaim(\''+c.code+'\')">🗑️ حذف</button></div></td></tr>';
+    +'<button class="btn danger small" onclick="deleteClaim(\''+c.code+'\',this)">🗑️ حذف</button></div></td></tr>';
   }).join(''):'<tr><td colspan="6" class="muted">لا توجد حجوزات مطابقة.</td></tr>';
 }
 $('claimSearch').addEventListener('input',renderClaims);$('claimFilter').addEventListener('change',renderClaims);
 window.gotoRedeem=function(code){document.querySelector('[data-tab="redeem"]').click();verifyCode(code);};
-window.deleteClaim=async function(code){
-  if(!confirm('حذف الحجز '+code+'؟ سيتم تحرير مكانه وحد العميل لهذا العرض.'))return;
+window.deleteClaim=async function(code,btn){
+  if(!arm(btn))return;
   var c=claims.find(function(x){return x.code===code;});
   var batch=db.batch();batch.delete(db.collection('claims').doc(code));
   var keys=await db.collection('claimKeys').where('code','==',code).get();
