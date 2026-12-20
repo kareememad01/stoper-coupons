@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&q=80">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23ff2e7e'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3ES%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="topbar"><div class="topbar-in">
@@ -19,9 +19,10 @@
 </div></header>
 
 <section class="hero">
-  <img class="hero-cover" id="shopCover" alt="">
+  <img class="hero-cover" id="shopCover" alt="" src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1600&q=80">
   <div class="hero-in">
-    <img class="shop-logo" id="shopLogo" alt="شعار المحل">
+    <span class="eyebrow"><i></i> عروض حصرية لفترة محدودة</span><br>
+    <img class="shop-logo" id="shopLogo" alt="شعار المحل" src="https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=400&q=80">
     <h1 id="shopName">محل تجريبي — عدّله من لوحة التحكم</h1>
     <p id="shopTagline">عروض وكوبونات خصم حصرية 🎉 احجز كوبونك وخد كود + QR توريه في المحل</p>
     <p id="shopAddress" style="font-size:15px"></p>
@@ -37,25 +38,36 @@
     </div>
   </div>
 </section>
+<div class="marquee" aria-hidden="true"><div class="marquee-track">
+  <span>🎟️ خصومات حصرية</span><span>🔥 عروض لفترة محدودة</span><span>📷 كوبونك بـQR</span><span>🎫 احجز قبل ما تخلص</span><span>✨ STOPER Coupons</span>
+  <span>🎟️ خصومات حصرية</span><span>🔥 عروض لفترة محدودة</span><span>📷 كوبونك بـQR</span><span>🎫 احجز قبل ما تخلص</span><span>✨ STOPER Coupons</span>
+</div></div>
 
 <main class="wrap" id="offers">
   <div class="toolbar">
-    <div><h2 class="section-title">العروض المتاحة 🔥</h2><div class="muted" id="offersCount">جاري تحميل العروض…</div></div>
+    <div><div class="section-eyebrow">Offers · العروض</div><h2 class="section-title">العروض المتاحة 🔥</h2><div class="muted" id="offersCount">جاري تحميل العروض…</div></div>
     <input class="search" id="search" type="search" placeholder="🔎 ابحث عن عرض…" aria-label="ابحث عن عرض">
   </div>
   <div class="grid" id="offersGrid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
   <div class="state" id="offersState" style="display:none">جاري التحميل…</div>
 
-  <section id="my" style="margin-top:56px">
+  <section id="my" style="margin-top:60px">
+    <div class="section-eyebrow">My Coupons</div>
     <h2 class="section-title">كوبوناتي 🎫</h2>
     <p class="muted">الكوبونات اللي حجزتها من الجهاز ده محفوظة هنا عشان توريها في المحل.</p>
     <div class="mycoupons" id="myCoupons"></div>
     <div class="state" id="myState">لسه محجزتش أي كوبون.</div>
   </section>
 
-  <section class="panel" style="margin-top:44px;text-align:center">
-    <h3 style="margin-top:0;font-size:23px">إزاي تستخدم الكوبون؟</h3>
-    <p class="muted" style="font-size:17px">١) اختار العرض واضغط «احجز الكوبون» &nbsp;•&nbsp; ٢) اكتب اسمك ورقم موبايلك &nbsp;•&nbsp; ٣) هيظهرلك كود فريد وQR &nbsp;•&nbsp; ٤) وريهم في المحل قبل انتهاء العرض، وكل كوبون بيستخدم مرة واحدة بس.</p>
+  <section style="margin-top:56px">
+    <div class="section-eyebrow">How it works</div>
+    <h2 class="section-title">إزاي تستخدم الكوبون؟</h2>
+    <div class="steps">
+      <div class="step reveal"><b class="num">1</b><h4>اختار عرضك</h4><p>تصفح العروض المتاحة واضغط «احجز الكوبون» على العرض اللي يعجبك.</p></div>
+      <div class="step reveal"><b class="num">2</b><h4>سجّل بياناتك</h4><p>اكتب اسمك ورقم موبايلك عشان الكوبون يبقى خاص بيك ومايتكررش.</p></div>
+      <div class="step reveal"><b class="num">3</b><h4>استلم الكود والـQR</h4><p>هيظهرلك كود فريد وQR فوراً، وهيتحفظوا في «كوبوناتي» على جهازك.</p></div>
+      <div class="step reveal"><b class="num">4</b><h4>استبدل في المحل</h4><p>وري الكود أو الـQR في المحل قبل انتهاء العرض — كل كوبون مرة واحدة بس.</p></div>
+    </div>
   </section>
 </main>
 
@@ -78,7 +90,9 @@
       <button class="btn" style="width:100%;padding:16px;font-size:17px" id="claimSubmit" type="submit">🎟️ تأكيد الحجز واستلام الكود</button>
     </form>
   </div>
-  <div id="claimDone" style="display:none;text-align:center">
+  <div id="claimDone" style="display:none;text-align:center;position:relative">
+    <div class="confetti" id="confetti"></div>
+    <div class="success-check">✓</div>
     <h2>مبروك! كوبونك جاهز 🎉</h2>
     <p class="muted">وري الكود أو الـQR ده في المحل. الكوبون بيستخدم مرة واحدة بس.</p>
     <div class="coupon">
@@ -97,6 +111,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="firebase-config.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="firebase-config.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body></html>
