@@ -169,3 +169,33 @@ $('shareBtn').addEventListener('click',async function(){
   if(navigator.share){try{await navigator.share(data);}catch(e){}}
   else if(navigator.clipboard){await navigator.clipboard.writeText(data.url);this.textContent='✅ تم نسخ الرابط';}
 });
+
+// ===== v4 polish: scroll reveal + confetti success moment =====
+(function(){
+  var io=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}});},{threshold:.12}):null;
+  function watch(){
+    document.querySelectorAll('.reveal:not(.in)').forEach(function(el){ if(io) io.observe(el); else el.classList.add('in'); });
+  }
+  watch();
+  new MutationObserver(watch).observe(document.body,{childList:true,subtree:true});
+  var done=$('claimDone'), fired=false;
+  if(done){
+    new MutationObserver(function(){
+      if(done.style.display==='block' && !fired){
+        fired=true;
+        var box=$('confetti'); if(!box) return;
+        var colors=['#ffb020','#ff5a3c','#ff2e7e','#6d28d9','#12b76a'];
+        box.innerHTML='';
+        for(var i=0;i<36;i++){
+          var p=document.createElement('i');
+          p.style.left=(Math.random()*100)+'%';
+          p.style.background=colors[i%colors.length];
+          p.style.animationDelay=(Math.random()*0.35)+'s';
+          p.style.transform='rotate('+(Math.random()*360)+'deg)';
+          box.appendChild(p);
+        }
+        setTimeout(function(){box.innerHTML='';fired=false;},2600);
+      }
+    }).observe(done,{attributes:true,attributeFilter:['style']});
+  }
+})();
